@@ -56,7 +56,7 @@ const SECTIONS = [
         <div class="skill-grid">
           <span class="skill-tag">C# · .NET / .NET Core</span><span class="skill-tag">Python</span>
           <span class="skill-tag">JavaScript</span><span class="skill-tag">PHP</span>
-          <span class="skill-tag">SQL</span><span class="skill-tag">Visual Basic</span>
+          <span class="skill-tag">SQL</span><span class="skill-tag">Visual Basic</span><span class="skill-tag">Visual FoxPro</span>
         </div>
       </div>
       <div class="panel-section">
