@@ -4,7 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>John Harold Belalcazar Lozano — Senior Lead Engineer</title>
-<link rel="stylesheet" href="style.css">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0a0e1a">
+<script>
+  // Apply the saved or system theme before first paint (no flash).
+  (function () {
+    var t; try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (['dark', 'light', 'contrast'].indexOf(t) < 0) {
+      t = matchMedia('(prefers-contrast: more)').matches ? 'contrast'
+        : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -21,33 +34,40 @@
     <div id="hud-name">John Harold Belalcazar Lozano</div>
     <div id="hud-title">Senior Engineering Leader · AI-Driven · 25+ Years · Cali, Colombia</div>
   </div>
-  <div id="hud-contact">
-    <a href="mailto:jhbelalc@gmail.com">jhbelalc@gmail.com</a><br>
-    <span>+57 ### ### ##10</span>
+  <div id="hud-right">
+    <div id="hud-contact">
+      <a href="mailto:jhbelalc@gmail.com">jhbelalc@gmail.com</a><br>
+      <span>+57 ### ### ##10</span>
+    </div>
+    <div id="theme-switch" role="radiogroup" aria-label="Color theme">
+      <button class="theme-opt" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme"><span aria-hidden="true">☾</span><span class="sr-only">Dark</span></button>
+      <button class="theme-opt" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme"><span aria-hidden="true">☀</span><span class="sr-only">Light</span></button>
+      <button class="theme-opt" role="radio" aria-checked="false" data-theme-choice="contrast" title="High contrast theme"><span aria-hidden="true">◐</span><span class="sr-only">High contrast</span></button>
+    </div>
   </div>
 </div>
 
-<div id="info-panel" class="hidden">
+<div id="info-panel" class="hidden" aria-live="polite">
   <div id="panel-eyebrow">Section</div>
   <div id="panel-heading">Welcome</div>
   <div id="panel-body"></div>
 </div>
 
-<div id="section-dots">
-  <div class="dot active" data-section="0" title="Home"></div>
-  <div class="dot" data-section="1" title="About"></div>
-  <div class="dot" data-section="2" title="Skills"></div>
-  <div class="dot" data-section="3" title="Experience"></div>
-  <div class="dot" data-section="4" title="Education"></div>
-  <div class="dot" data-section="5" title="Contact"></div>
-</div>
+<nav id="section-dots" aria-label="Sections (dots)">
+  <button class="dot active" data-section="0" title="Home" aria-label="Home"></button>
+  <button class="dot" data-section="1" title="About" aria-label="About"></button>
+  <button class="dot" data-section="2" title="Skills" aria-label="Skills"></button>
+  <button class="dot" data-section="3" title="Experience" aria-label="Experience"></button>
+  <button class="dot" data-section="4" title="Education" aria-label="Education"></button>
+  <button class="dot" data-section="5" title="Contact" aria-label="Contact"></button>
+</nav>
 
 <div id="proximity-label" class="hidden">
   <div id="prox-section">About</div>
-  <div id="prox-arrow">▶</div>
+  <div id="prox-arrow" aria-hidden="true">▶</div>
 </div>
 
-<div id="speech-bubble" class="hidden">
+<div id="speech-bubble" class="hidden" role="status">
   <div id="speech-text">Welcome! Walk freely — approach the glowing walls to explore each section.</div>
 </div>
 
@@ -59,24 +79,25 @@
   </div>
 </div>
 
-<nav id="nav-bar">
-  <button class="nav-btn active" data-section="0"><span class="nav-icon">⌂</span>Home</button>
-  <button class="nav-btn" data-section="1"><span class="nav-icon">◉</span>About</button>
-  <button class="nav-btn" data-section="2"><span class="nav-icon">◈</span>Skills</button>
-  <button class="nav-btn" data-section="3"><span class="nav-icon">◆</span>Experience</button>
-  <button class="nav-btn" data-section="4"><span class="nav-icon">◎</span>Education</button>
-  <button class="nav-btn" data-section="5"><span class="nav-icon">◇</span>Contact</button>
+<nav id="nav-bar" aria-label="Sections">
+  <button class="nav-btn active" data-section="0"><span class="nav-icon" aria-hidden="true">⌂</span>Home</button>
+  <button class="nav-btn" data-section="1"><span class="nav-icon" aria-hidden="true">◉</span>About</button>
+  <button class="nav-btn" data-section="2"><span class="nav-icon" aria-hidden="true">◈</span>Skills</button>
+  <button class="nav-btn" data-section="3"><span class="nav-icon" aria-hidden="true">◆</span>Experience</button>
+  <button class="nav-btn" data-section="4"><span class="nav-icon" aria-hidden="true">◎</span>Education</button>
+  <button class="nav-btn" data-section="5"><span class="nav-icon" aria-hidden="true">◇</span>Contact</button>
 </nav>
 
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
 </script>
+<script src="theme.js?v=2"></script>
 <script type="module">
-  import('./game.js').catch(err => {
+  import('./game.js?v=2').catch(err => {
     console.error(err);
     const l = document.getElementById('loading');
     l.style.display = 'flex';
-    l.innerHTML = '<div style="color:#f66;font-size:14px;padding:20px;">Error: could not load the 3D engine. Please check your internet connection and reload.</div>';
+    l.innerHTML = '<div class="error-box" role="alert"><b class="error-title">Error</b>Could not load the 3D engine. Please check your internet connection and reload.</div>';
   });
 </script>
 </body>

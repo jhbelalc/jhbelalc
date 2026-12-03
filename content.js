@@ -22,7 +22,7 @@ export const SECTIONS = [
         <br>
         <p>Currently leading AI implementation initiatives, applying LLM-based solutions, intelligent automation, and vibe-coding methodologies to accelerate delivery. Combines deep full-stack engineering expertise with strong people leadership (experience leading teams up to 35), agile program management, and a track record of measurable outcomes.</p>
         <br>
-        <div class="skill-grid" style="margin-bottom:12px;">
+        <div class="skill-grid spaced">
           <span class="skill-tag">AI Strategy & Implementation</span>
           <span class="skill-tag">Engineering Leadership experience (35+ HC)</span>
           <span class="skill-tag">Cloud Architecture</span>
@@ -32,8 +32,8 @@ export const SECTIONS = [
           <span class="skill-tag">Stakeholder & Vendor Management</span>
           <span class="skill-tag">Team Building & Mentorship</span>
         </div>
-        <p style="color:#4a7ab5;font-size:11px;text-transform:uppercase;letter-spacing:0.1em;">Languages</p>
-        <p style="margin-top:5px;">Spanish (Native) &nbsp;·&nbsp; English C1/C2 &nbsp;·&nbsp; Portuguese B1</p>
+        <p class="panel-label">Languages</p>
+        <p>Spanish (Native) &nbsp;·&nbsp; English C1/C2 &nbsp;·&nbsp; Portuguese B1</p>
       </div>`,
     speech: "Engineering executive leading AI adoption, cloud modernization, and experience leading teams of up to 35 across the world."
   },
@@ -177,26 +177,26 @@ export const SECTIONS = [
       <div class="panel-section">
         <p>Committed to knowledge collaboration in software engineering and technical leadership, connecting with peers globally to share insights, experiences, and best practices.</p>
         <br>
-        <div style="display:flex;flex-direction:column;gap:12px;margin-top:8px;">
-          <div style="display:flex;align-items:center;gap:10px;background:#0d1422;border:1px solid #1a2a40;border-radius:8px;padding:10px 14px;">
-            <span style="font-size:18px;">✉</span>
+        <div class="contact-list">
+          <div class="contact-card">
+            <span class="contact-icon" aria-hidden="true">✉</span>
             <div>
-              <div style="font-size:10px;color:#3a5a80;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:2px;">Email</div>
-              <a href="mailto:jhbelalc@gmail.com" style="color:#6ea8e8;font-size:13px;text-decoration:none;">jhbelalc@gmail.com</a>
+              <div class="contact-label">Email</div>
+              <a class="contact-value" href="mailto:jhbelalc@gmail.com">jhbelalc@gmail.com</a>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;background:#0d1422;border:1px solid #1a2a40;border-radius:8px;padding:10px 14px;">
-            <span style="font-size:18px;">☎</span>
+          <div class="contact-card">
+            <span class="contact-icon" aria-hidden="true">☎</span>
             <div>
-              <div style="font-size:10px;color:#3a5a80;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:2px;">Phone / WhatsApp</div>
-              <span style="color:#b0c8e8;font-size:13px;">+57 ### ### ##10</span>
+              <div class="contact-label">Phone / WhatsApp</div>
+              <span class="contact-value">+57 ### ### ##10</span>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;background:#0d1422;border:1px solid #1a2a40;border-radius:8px;padding:10px 14px;">
-            <span style="font-size:18px;">⊙</span>
+          <div class="contact-card">
+            <span class="contact-icon" aria-hidden="true">⊙</span>
             <div>
-              <div style="font-size:10px;color:#3a5a80;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:2px;">Location</div>
-              <span style="color:#b0c8e8;font-size:13px;">Cali, Valle del Cauca, Colombia</span>
+              <div class="contact-label">Location</div>
+              <span class="contact-value">Cali, Valle del Cauca, Colombia</span>
             </div>
           </div>
         </div>
@@ -207,18 +207,18 @@ export const SECTIONS = [
 
 export function homeBody() {
   return `
-    <div style="font-size:22px;font-weight:700;color:#dce6f5;line-height:1.3;margin-bottom:12px;">
-      Interactive experience<br><span style="color:#4a7ab5;">to learn about me.</span>
+    <div class="home-lead">
+      Interactive experience<br><span>to learn about me.</span>
     </div>
     <p>Some of my favorite technologies and experiences.</p>
     <br>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
-      <span style="background:#0d1a2e;border:1px solid #1e3050;border-radius:4px;padding:4px 10px;font-size:11px;color:#6a9ad8;">AWS · Azure</span>
-      <span style="background:#0d1a2e;border:1px solid #1e3050;border-radius:4px;padding:4px 10px;font-size:11px;color:#6a9ad8;">C# · .NET</span>
-      <span style="background:#0d1a2e;border:1px solid #1e3050;border-radius:4px;padding:4px 10px;font-size:11px;color:#6a9ad8;">Python · AI</span>
-      <span style="background:#0d1a2e;border:1px solid #1e3050;border-radius:4px;padding:4px 10px;font-size:11px;color:#6a9ad8;">SQL Server · Oracle</span>
+    <div class="skill-grid">
+      <span class="skill-tag">AWS · Azure</span>
+      <span class="skill-tag">C# · .NET</span>
+      <span class="skill-tag">Python · AI</span>
+      <span class="skill-tag">SQL Server · Oracle</span>
     </div>
     <br>
-    <p style="color:#3a5a80;font-size:11px;text-transform:uppercase;letter-spacing:0.12em;">← → rotate · ↑ ↓ move · get close to a wall to read or teleport by clicking the buttons.</p>
+    <p class="panel-hint">← → rotate · ↑ ↓ move · get close to a wall to read or teleport by clicking the buttons.</p>
   `;
 }

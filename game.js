@@ -1,15 +1,55 @@
 import * as THREE from 'three';
-import { SECTIONS, homeBody } from './content.js';
+import { SECTIONS, homeBody } from './content.js?v=2';
 
 // ─── WALL CONFIG ─────────────────────────────────────────────────────────────
 const WALL_CFG = [
-  { sIdx: 4, label: 'Education',  col: 0xb89420 },
-  { sIdx: 5, label: 'Contact',    col: 0x20a0c0 },
-  { sIdx:-1, label: '',           col: 0x304060 },
-  { sIdx: 1, label: 'About',      col: 0x3a80d0 },
-  { sIdx: 2, label: 'Skills',     col: 0x20c070 },
-  { sIdx: 3, label: 'Experience', col: 0xb030d0 },
+  { sIdx: 4, label: 'Education'  },
+  { sIdx: 5, label: 'Contact'    },
+  { sIdx:-1, label: ''           },
+  { sIdx: 1, label: 'About'      },
+  { sIdx: 2, label: 'Skills'     },
+  { sIdx: 3, label: 'Experience' },
 ];
+
+// ─── SCENE THEMES ────────────────────────────────────────────────────────────
+// One palette per UI theme (see style.css). Light intensities are multiplied by LI.
+// `walls` follows WALL_CFG order; light-theme wall colors are darkened to keep ≥ 4.5:1
+// against the light background, high-contrast ones are pure, saturated hues on black.
+const SCENE_THEMES = {
+  dark: {
+    bg: 0x07101c, fog: 0.018,
+    ambient: [0x1a2845, 0.9], sun: [0x5090d0, 1.2], fill: [0x2040a0, 0.4], top: [0x60aaff, 0.8],
+    floor: 0x0a1828, grid: [0x1a3050, 0x0d1825], ground: 0x060e18,
+    buildings: [0x0e2040, 0x091525], caps: [0x2060a0, 1.8],
+    disc: [0x2060a0, 0.7, 0.4], rim: [0x3070c0, 1.2, 0.6], playerGlow: [0x3070c0, 1.0, 0.35],
+    particles: [0x4070b0, 0.5],
+    walls: [0xb89420, 0x20a0c0, 0x304060, 0x3a80d0, 0x20c070, 0xb030d0],
+    wall: { glow: [0.15, 1.2], opacity: [0.22, 0.45], bar: [3.0, 4.0], light: 2.0, ring: [0.5, 0.2], edges: false },
+    label: { text: '#d0eaff', glow: '#88ccff', blur: 30 },
+  },
+  light: {
+    bg: 0xe6ecf5, fog: 0.012,
+    ambient: [0xffffff, 0.75], sun: [0xfff4e0, 1.0], fill: [0xb8cdf0, 0.4], top: [0xffffff, 0.2],
+    floor: 0xc9d3e2, grid: [0x7d8ea8, 0xaab7cb], ground: 0xd8e0ec,
+    buildings: [0xa9b8cf, 0xbcc8da], caps: [0x1d5fb0, 0.4],
+    disc: [0x1d5fb0, 0.3, 0.35], rim: [0x1d5fb0, 0.4, 0.8], playerGlow: [0x1d5fb0, 0.3, 0.3],
+    particles: [0x1d5fb0, 0.25],
+    walls: [0x8a6a00, 0x0b7790, 0x9aa8bf, 0x1f5fae, 0x127a45, 0x8a1fa6],
+    wall: { glow: [0.05, 0.4], opacity: [0.3, 0.35], bar: [0.6, 1.0], light: 0.8, ring: [0.2, 0.3], edges: false },
+    label: { text: '#0f1a2e', glow: 'rgba(255,255,255,0.95)', blur: 14 },
+  },
+  contrast: {
+    bg: 0x000000, fog: 0,
+    ambient: [0xffffff, 0.6], sun: [0xffffff, 1.2], fill: [0xffffff, 0.3], top: [0xffffff, 0.4],
+    floor: 0x000000, grid: [0xffffff, 0x5a5a5a], ground: 0x000000,
+    buildings: [0x2a2a2a, 0x1c1c1c], caps: [0xffffff, 1.0],
+    disc: [0xffd400, 1.0, 0.6], rim: [0xffffff, 1.0, 1.0], playerGlow: [0xffd400, 1.0, 0.6],
+    particles: null,
+    walls: [0xffd400, 0x00e5ff, 0x808080, 0x4da3ff, 0x3dff8a, 0xff6bff],
+    wall: { glow: [0.2, 0.5], opacity: [0.3, 0.3], bar: [2.0, 3.0], light: 1.5, ring: [0.6, 0.4], edges: true },
+    label: { text: '#ffffff', plate: '#000000', stroke: '#ffffff' },
+  },
+};
 
 // ─── CONSTANTS ───────────────────────────────────────────────────────────────
 const HEX_A    = 8;
@@ -26,6 +66,8 @@ const CAM_H    = 2.8;
 let scene, camera, renderer, lastTime = performance.now();
 // Three.js >= r155 uses physically based light units; legacy intensities were scaled by PI internally.
 const LI = Math.PI;
+let ST = SCENE_THEMES.dark;          // active scene theme
+const R = { buildings: [], caps: [] }; // theme-dependent scene objects
 let avatar, avatarHead, avatarArm, legL, legR, playerGlow;
 let waveArm = null; // { shoulder, elbow } — right arm hierarchy for wave emote
 let wallData = [];
@@ -50,8 +92,8 @@ const camPos = new THREE.Vector3(0, CAM_H, -CAM_DIST);
 // ─── INIT ────────────────────────────────────────────────────────────────────
 function init() {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x07101c);
-  scene.fog = new THREE.FogExp2(0x07101c, 0.018);
+  ST = SCENE_THEMES[document.documentElement.dataset.theme] || SCENE_THEMES.dark;
+  scene.background = new THREE.Color(ST.bg);
 
   camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 200);
 
@@ -67,6 +109,8 @@ function init() {
   buildExterior();
   buildAvatar();
   buildParticles();
+  applySceneTheme(document.documentElement.dataset.theme);
+  window.addEventListener('themechange', e => applySceneTheme(e.detail.theme));
 
   window.addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
@@ -93,9 +137,10 @@ function init() {
 
 // ─── LIGHTS ──────────────────────────────────────────────────────────────────
 function buildLights() {
-  scene.add(new THREE.AmbientLight(0x1a2845, 0.9 * LI));
+  R.ambient = new THREE.AmbientLight();
+  scene.add(R.ambient);
 
-  const sun = new THREE.DirectionalLight(0x5090d0, 1.2 * LI);
+  const sun = R.sun = new THREE.DirectionalLight();
   sun.position.set(6, 14, 5); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.left = sun.shadow.camera.bottom = -16;
@@ -103,9 +148,9 @@ function buildLights() {
   sun.shadow.camera.far = 50;
   scene.add(sun);
 
-  const fill = new THREE.DirectionalLight(0x2040a0, 0.4 * LI);
+  const fill = R.fill = new THREE.DirectionalLight();
   fill.position.set(-5, 3, -5); scene.add(fill);
-  const top = new THREE.PointLight(0x60aaff, 0.8 * LI, 20, 1);
+  const top = R.top = new THREE.PointLight(0xffffff, 0, 20, 1);
   top.position.set(0, 5, 0); scene.add(top);
 }
 
@@ -115,8 +160,17 @@ function makeLabel(text) {
   cv.width = 512; cv.height = 128;
   const ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, 512, 128);
-  ctx.shadowColor = '#88ccff'; ctx.shadowBlur = 30;
-  ctx.fillStyle = '#d0eaff';
+  const L = ST.label;
+  if (L.plate) {
+    // High contrast: opaque plate with a solid border instead of a glow.
+    ctx.fillStyle = L.plate; ctx.strokeStyle = L.stroke; ctx.lineWidth = 6;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(20, 10, 472, 108, 18); else ctx.rect(20, 10, 472, 108);
+    ctx.fill(); ctx.stroke();
+  } else {
+    ctx.shadowColor = L.glow; ctx.shadowBlur = L.blur;
+  }
+  ctx.fillStyle = L.text;
   ctx.font = 'bold 58px Segoe UI, Arial, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(text, 256, 64);
@@ -131,24 +185,22 @@ function buildArena() {
 
   const floor = new THREE.Mesh(
     new THREE.CylinderGeometry(vR, vR, 0.12, 6),
-    new THREE.MeshStandardMaterial({ color: 0x0a1828, roughness: 0.8, metalness: 0.2 })
+    R.floor = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.2 })
   );
   floor.rotation.y = Math.PI / 6;
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const grid = new THREE.GridHelper(HEX_A * 2.2, 14, 0x1a3050, 0x0d1825);
-  grid.position.y = 0.07; scene.add(grid);
 
   const disc = new THREE.Mesh(
     new THREE.CircleGeometry(1.1, 32),
-    new THREE.MeshStandardMaterial({ color: 0x2060a0, emissive: 0x2060a0, emissiveIntensity: 0.7, transparent: true, opacity: 0.4 })
+    R.disc = new THREE.MeshStandardMaterial({ transparent: true })
   );
   disc.rotation.x = -Math.PI / 2; disc.position.y = 0.08; scene.add(disc);
 
   const rim = new THREE.Mesh(
     new THREE.CylinderGeometry(vR + 0.06, vR + 0.06, 0.14, 6, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x3070c0, emissive: 0x3070c0, emissiveIntensity: 1.2, transparent: true, opacity: 0.6, side: THREE.BackSide })
+    R.rim = new THREE.MeshStandardMaterial({ transparent: true, side: THREE.BackSide })
   );
   rim.rotation.y = Math.PI / 6; scene.add(rim);
 
@@ -159,16 +211,17 @@ function buildArena() {
     const wz  = HEX_A * Math.cos(a);
     const cfg = WALL_CFG[i];
 
-    const mat = new THREE.MeshStandardMaterial({
-      color: cfg.col, emissive: cfg.col, emissiveIntensity: 0.15,
-      roughness: 0.5, metalness: 0.3, transparent: true, opacity: 0.25
-    });
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.3, transparent: true });
     const wall = new THREE.Mesh(new THREE.BoxGeometry(WALL_W, WALL_H, 0.22), mat);
     wall.position.set(wx, WALL_H / 2, wz);
     wall.rotation.y = a;
     scene.add(wall);
 
-    const barMat = new THREE.MeshStandardMaterial({ color: cfg.col, emissive: cfg.col, emissiveIntensity: 3.0 });
+    // Solid outline, shown only in high contrast.
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(wall.geometry), new THREE.LineBasicMaterial());
+    wall.add(edges);
+
+    const barMat = new THREE.MeshStandardMaterial();
     const baseBar = new THREE.Mesh(new THREE.BoxGeometry(WALL_W, 0.08, 0.26), barMat);
     baseBar.position.set(wx, 0.08, wz);
     baseBar.rotation.y = a; scene.add(baseBar);
@@ -177,26 +230,27 @@ function buildArena() {
     topBar.position.set(wx, WALL_H, wz);
     topBar.rotation.y = a; scene.add(topBar);
 
+    let label = null;
     if (cfg.label) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeLabel(cfg.label), transparent: true, opacity: 0.9 }));
+      label = new THREE.SpriteMaterial({ transparent: true });
+      const sp = new THREE.Sprite(label);
       sp.position.set(wx * 0.84, WALL_H * 0.62, wz * 0.84);
       sp.scale.set(3.6, 0.9, 1);
       scene.add(sp);
     }
 
-    const fg = new THREE.Mesh(
-      new THREE.CircleGeometry(1.5, 24),
-      new THREE.MeshStandardMaterial({ color: cfg.col, emissive: cfg.col, emissiveIntensity: 0.5, transparent: true, opacity: 0.2 })
-    );
+    const ring = new THREE.MeshStandardMaterial({ transparent: true });
+    const fg = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24), ring);
     fg.rotation.x = -Math.PI / 2;
     fg.position.set(wx * 0.72, 0.09, wz * 0.72);
     scene.add(fg);
 
-    const pt = new THREE.PointLight(cfg.col, 0.0, 10, 1);
+    const pt = new THREE.PointLight(0xffffff, 0.0, 10, 1);
     pt.position.set(wx * 0.78, WALL_H * 0.5, wz * 0.78);
     scene.add(pt);
 
-    wallData.push({ mat, topBar: topBar.material, baseBar: barMat, pt, a, wx, wz, sIdx: cfg.sIdx });
+    wallData.push({ mat, topBar: topBar.material, baseBar: barMat, pt, a, wx, wz, sIdx: cfg.sIdx,
+                    edges: edges, label, labelText: cfg.label, ring });
   }
 }
 
@@ -204,7 +258,7 @@ function buildArena() {
 function buildExterior() {
   const gnd = new THREE.Mesh(
     new THREE.PlaneGeometry(160, 160),
-    new THREE.MeshStandardMaterial({ color: 0x060e18, roughness: 0.95 })
+    R.ground = new THREE.MeshStandardMaterial({ roughness: 0.95 })
   );
   gnd.rotation.x = -Math.PI / 2; gnd.position.y = -0.06; scene.add(gnd);
 
@@ -215,17 +269,15 @@ function buildExterior() {
   ];
   bPos.forEach(([bx, bz]) => {
     const h = 2 + Math.random() * 8, w = 0.35 + Math.random() * 0.6;
-    const b = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, w * 1.1),
-      new THREE.MeshStandardMaterial({ color: Math.random() > 0.5 ? 0x0e2040 : 0x091525, roughness: 0.85 })
-    );
+    const bMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+    R.buildings.push({ mat: bMat, shade: Math.random() > 0.5 ? 0 : 1 });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * 1.1), bMat);
     b.position.set(bx + (Math.random()-0.5)*2, h/2, bz + (Math.random()-0.5)*2);
     b.castShadow = true; scene.add(b);
 
-    const cap = new THREE.Mesh(
-      new THREE.BoxGeometry(w+0.08, 0.04, w*1.1+0.08),
-      new THREE.MeshStandardMaterial({ color: 0x2060a0, emissive: 0x2060a0, emissiveIntensity: 1.8 })
-    );
+    const capMat = new THREE.MeshStandardMaterial();
+    R.caps.push(capMat);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(w+0.08, 0.04, w*1.1+0.08), capMat);
     cap.position.set(b.position.x, h+0.02, b.position.z);
     scene.add(cap);
   });
@@ -322,7 +374,7 @@ function buildAvatar() {
 
   playerGlow = new THREE.Mesh(
     new THREE.CircleGeometry(0.6, 24),
-    new THREE.MeshStandardMaterial({ color: 0x3070c0, emissive: 0x3070c0, emissiveIntensity: 1.0, transparent: true, opacity: 0.35 })
+    R.playerGlow = new THREE.MeshStandardMaterial({ transparent: true })
   );
   playerGlow.rotation.x = -Math.PI / 2; playerGlow.position.y = 0.07; scene.add(playerGlow);
 }
@@ -338,9 +390,59 @@ function buildParticles() {
   }
   pGeo = new THREE.BufferGeometry();
   pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-  scene.add(new THREE.Points(pGeo, new THREE.PointsMaterial({
-    color: 0x4070b0, size: 0.07, transparent: true, opacity: 0.5, sizeAttenuation: true
-  })));
+  R.particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.07, transparent: true, sizeAttenuation: true }));
+  scene.add(R.particles);
+}
+
+// ─── APPLY SCENE THEME ───────────────────────────────────────────────────────
+function setGlow(mat, col, intensity, opacity) {
+  mat.color.setHex(col); mat.emissive.setHex(col); mat.emissiveIntensity = intensity;
+  if (opacity !== undefined) mat.opacity = opacity;
+}
+
+function applySceneTheme(name) {
+  ST = SCENE_THEMES[name] || SCENE_THEMES.dark;
+
+  scene.background.setHex(ST.bg);
+  scene.fog = ST.fog ? new THREE.FogExp2(ST.bg, ST.fog) : null;
+
+  R.ambient.color.setHex(ST.ambient[0]); R.ambient.intensity = ST.ambient[1] * LI;
+  R.sun.color.setHex(ST.sun[0]);         R.sun.intensity     = ST.sun[1] * LI;
+  R.fill.color.setHex(ST.fill[0]);       R.fill.intensity    = ST.fill[1] * LI;
+  R.top.color.setHex(ST.top[0]);         R.top.intensity     = ST.top[1] * LI;
+
+  R.floor.color.setHex(ST.floor);
+  R.ground.color.setHex(ST.ground);
+  // GridHelper bakes its colors into vertex colors: rebuild it.
+  if (R.grid) { scene.remove(R.grid); R.grid.geometry.dispose(); R.grid.material.dispose(); }
+  R.grid = new THREE.GridHelper(HEX_A * 2.2, 14, ST.grid[0], ST.grid[1]);
+  R.grid.position.y = 0.07; scene.add(R.grid);
+
+  setGlow(R.disc, ...ST.disc);
+  setGlow(R.rim, ...ST.rim);
+  setGlow(R.playerGlow, ...ST.playerGlow);
+  R.buildings.forEach(b => b.mat.color.setHex(ST.buildings[b.shade]));
+  R.caps.forEach(m => setGlow(m, ...ST.caps));
+
+  R.particles.visible = !!ST.particles;
+  if (ST.particles) { R.particles.material.color.setHex(ST.particles[0]); R.particles.material.opacity = ST.particles[1]; }
+
+  wallData.forEach((w, i) => {
+    const col = ST.walls[i];
+    w.mat.color.setHex(col); w.mat.emissive.setHex(col);
+    setGlow(w.baseBar, col, ST.wall.bar[0]);
+    setGlow(w.topBar, col, ST.wall.bar[0]);
+    setGlow(w.ring, col, ST.wall.ring[0], ST.wall.ring[1]);
+    w.pt.color.setHex(col);
+    w.edges.visible = ST.wall.edges;
+    w.edges.material.color.setHex(col);
+    if (w.label) {
+      if (w.label.map) w.label.map.dispose();
+      w.label.map = makeLabel(w.labelText);
+      w.label.opacity = ST.label.plate ? 1 : 0.9;
+      w.label.needsUpdate = true;
+    }
+  });
 }
 
 // ─── HEX CONTAINMENT ─────────────────────────────────────────────────────────
@@ -463,11 +565,12 @@ function checkProximity() {
     const dist = HEX_A - (P.x * nx + P.z * nz);
     const prox = Math.max(0, 1 - dist / PROX);
 
-    mat.emissiveIntensity    = 0.15 + prox * 1.2;
-    mat.opacity              = 0.22 + prox * 0.45;
-    topBar.emissiveIntensity  = 3.0 + prox * 4;
-    baseBar.emissiveIntensity = 3.0 + prox * 4;
-    pt.intensity = prox * 2.0 * LI;
+    const W = ST.wall;
+    mat.emissiveIntensity     = W.glow[0] + prox * W.glow[1];
+    mat.opacity               = W.opacity[0] + prox * W.opacity[1];
+    topBar.emissiveIntensity  = W.bar[0] + prox * W.bar[1];
+    baseBar.emissiveIntensity = W.bar[0] + prox * W.bar[1];
+    pt.intensity = prox * W.light * LI;
 
     if (sIdx >= 0 && dist < nearDist) { nearDist = dist; nearWall = i; }
   }
@@ -514,8 +617,11 @@ function showSection(idx) {
   clearTimeout(speechTO);
   speechTO = setTimeout(() => document.getElementById('speech-bubble').classList.add('hidden'), 4500);
 
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', +b.dataset.section === idx));
-  document.querySelectorAll('.dot').forEach(d => d.classList.toggle('active', +d.dataset.section === idx));
+  document.querySelectorAll('.nav-btn, .dot').forEach(b => {
+    const on = +b.dataset.section === idx;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  });
   document.getElementById('hint').style.opacity = idx === 0 ? '1' : '0';
 }
 
@@ -624,9 +730,9 @@ try {
   init();
 } catch(e) {
   document.getElementById('loading').style.display = 'flex';
-  document.getElementById('loading').innerHTML = `<div style="color:#f88;font-size:13px;max-width:500px;padding:24px;line-height:1.7;text-align:left;background:#0a0e1a;border:1px solid #3a1010;border-radius:8px;">
-    <b style="font-size:16px;color:#ff6666;">Error initializing the scene</b><br><br>
-    ${e.message}<br><br>
-    <pre style="font-size:11px;color:#aa6666;white-space:pre-wrap;">${e.stack}</pre>
+  document.getElementById('loading').innerHTML = `<div class="error-box" role="alert">
+    <b class="error-title">Error initializing the scene</b>
+    ${e.message}
+    <pre class="error-stack">${e.stack}</pre>
   </div>`;
 }
