@@ -51,7 +51,7 @@
   <div id="speech-text">Welcome! Walk freely — approach the glowing walls to explore each section.</div>
 </div>
 
-<div id="hint">← → Girar · ↑ ↓ Mover · o clic en secciones</div>
+<div id="hint">← → Rotate · ↑ ↓ Move · or click the sections</div>
 
 <div id="joystick-zone">
   <div id="joystick-base">
@@ -68,8 +68,16 @@
   <button class="nav-btn" data-section="5"><span class="nav-icon">◇</span>Contact</button>
 </nav>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
-  onerror="document.getElementById('loading').innerHTML='<div style=\'color:#f66;font-size:14px;padding:20px;\'>Error: no se pudo cargar Three.js — verifica tu conexión a internet.</div>'"></script>
-<script src="game.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+</script>
+<script type="module">
+  import('./game.js').catch(err => {
+    console.error(err);
+    const l = document.getElementById('loading');
+    l.style.display = 'flex';
+    l.innerHTML = '<div style="color:#f66;font-size:14px;padding:20px;">Error: could not load the 3D engine. Please check your internet connection and reload.</div>';
+  });
+</script>
 </body>
 </html>
