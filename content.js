@@ -97,7 +97,7 @@ export const SECTIONS = [
             <li>Provided infrastructure and architecture guidance for Windows-based enterprise software environments</li>
             <li>Developing modernization of web apps and SPAs using React.js and JavaScript: responsive UI, API integration, Python-Django stack, LAMP stack</li>
             <li>Creating apps in .NET 10 for OS decoupling and modernizing legacy .NET Framework apps</li>
-            <li>Creating apps for the App Store and Android Store, including piRadar, a free personal finance app available in both stores</li>
+            <li>Creating apps for the App Store and Google Play, including piRadar, a free personal finance app available in both stores</li>
             <li>Using Jira to manage software engineering workflows</li>
           </ul>
         </div>

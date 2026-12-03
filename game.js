@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SECTIONS, homeBody } from './content.js?v=3';
+import { SECTIONS, homeBody } from './content.js?v=4';
 import { Avatar } from './avatar.js?v=3';
 
 // ─── WALL CONFIG ─────────────────────────────────────────────────────────────
