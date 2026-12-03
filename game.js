@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SECTIONS, homeBody } from './content.js?v=2';
+import { SECTIONS, homeBody } from './content.js?v=3';
+import { Avatar } from './avatar.js?v=3';
 
 // ─── WALL CONFIG ─────────────────────────────────────────────────────────────
 const WALL_CFG = [
@@ -57,8 +58,8 @@ const WALL_H   = 3.8;
 const WALL_W   = HEX_A * 2 / Math.sqrt(3);
 const PROX     = 3.0;
 const P_RAD    = 0.35;
-const MOV_SPD  = 0.08;
-const TURN_SPD = 0.040;
+const MAX_SPD   = 3.2;   // units/s — a brisk walk for a 2.3-unit-tall character
+const TURN_RATE = 2.4;   // rad/s
 const CAM_DIST = 5.5;
 const CAM_H    = 2.8;
 
@@ -68,23 +69,17 @@ let scene, camera, renderer, lastTime = performance.now();
 const LI = Math.PI;
 let ST = SCENE_THEMES.dark;          // active scene theme
 const R = { buildings: [], caps: [] }; // theme-dependent scene objects
-let avatar, avatarHead, avatarArm, legL, legR, playerGlow;
-let waveArm = null; // { shoulder, elbow } — right arm hierarchy for wave emote
+let rig, playerGlow;
+const loco = { speed: 0, angVel: 0 };   // smoothed locomotion state
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 let wallData = [];
 let pGeo, pPos;
 let totalTime = 0;
 let activeSection = 0;
 let speechTO = null;
 
-const P = { x: 0, z: 0, angle: 0, walkPhase: 0, moving: false };
+const P = { x: 0, z: 0, angle: 0, moving: false };
 const keys = {};
-
-const emote = { type: 'none', t: 0, dur: 0 };
-function triggerEmote(type) {
-  emote.type = type;
-  emote.t    = 0;
-  emote.dur  = type === 'wave' ? 1.8 : type === 'jump' ? 0.7 : 0;
-}
 
 let camAngle = 0;
 const camPos = new THREE.Vector3(0, CAM_H, -CAM_DIST);
@@ -146,6 +141,7 @@ function buildLights() {
   sun.shadow.camera.left = sun.shadow.camera.bottom = -16;
   sun.shadow.camera.right = sun.shadow.camera.top   =  16;
   sun.shadow.camera.far = 50;
+  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;   // no shadow acne
   scene.add(sun);
 
   const fill = R.fill = new THREE.DirectionalLight();
@@ -285,92 +281,9 @@ function buildExterior() {
 
 // ─── AVATAR ──────────────────────────────────────────────────────────────────
 function buildAvatar() {
-  avatar = new THREE.Group();
-
-  const M = (geo, col) => new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 }));
-  const skin = 0xd4956a, shirt = 0x1a3a6a, pants = 0x0d1a2e;
-  const hair  = 0x1a1410, shoe  = 0x0a0a0a;
-
-  const torso = M(new THREE.BoxGeometry(0.62, 0.76, 0.32), shirt);
-  torso.position.set(0, 1.4, 0); torso.castShadow = true; avatar.add(torso);
-  const collar = M(new THREE.BoxGeometry(0.22, 0.09, 0.34), 0xeeeeee);
-  collar.position.set(0, 1.73, 0); avatar.add(collar);
-  const neck = M(new THREE.CylinderGeometry(0.1, 0.1, 0.16, 8), skin);
-  neck.position.set(0, 1.84, 0); avatar.add(neck);
-
-  avatarHead = new THREE.Group();
-  const head = M(new THREE.BoxGeometry(0.46, 0.5, 0.42), skin);
-  head.position.set(0, 2.09, 0); head.castShadow = true; avatarHead.add(head);
-  const hairTop = M(new THREE.BoxGeometry(0.48, 0.21, 0.44), hair);
-  hairTop.position.set(0, 2.29, -0.01); avatarHead.add(hairTop);
-  [[-0.26, 2.14],[0.26, 2.14]].forEach(([hx, hy]) => {
-    const hs = M(new THREE.BoxGeometry(0.09, 0.32, 0.4), hair);
-    hs.position.set(hx, hy, -0.01); avatarHead.add(hs);
-  });
-
-  const faceZ = 0.225;
-  [[-0.11, 2.08],[0.11, 2.08]].forEach(([ex, ey]) => {
-    const ew = M(new THREE.BoxGeometry(0.11, 0.08, 0.02), 0xf0f0f0);
-    ew.position.set(ex, ey, faceZ); avatarHead.add(ew);
-    const ei = M(new THREE.BoxGeometry(0.06, 0.06, 0.02), 0x3a6aaa);
-    ei.position.set(ex, ey, faceZ + 0.005); avatarHead.add(ei);
-    const ep = M(new THREE.BoxGeometry(0.03, 0.03, 0.02), 0x050508);
-    ep.position.set(ex, ey, faceZ + 0.01); avatarHead.add(ep);
-    const gl = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.006, 6, 20),
-      new THREE.MeshStandardMaterial({ color: 0x222244, metalness: 0.9, roughness: 0.1 }));
-    gl.position.set(ex, ey, faceZ + 0.015); avatarHead.add(gl);
-    const eb = M(new THREE.BoxGeometry(0.11, 0.025, 0.02), hair);
-    eb.position.set(ex, ey + 0.09, faceZ + 0.01); avatarHead.add(eb);
-  });
-  const bridge = M(new THREE.BoxGeometry(0.06, 0.012, 0.012), 0x111128);
-  bridge.position.set(0, 2.08, faceZ + 0.015); avatarHead.add(bridge);
-  const nose = M(new THREE.BoxGeometry(0.06, 0.09, 0.07), skin);
-  nose.position.set(0, 2.00, faceZ + 0.01); avatarHead.add(nose);
-  const smile = M(new THREE.BoxGeometry(0.18, 0.035, 0.03), 0x6a2a20);
-  smile.position.set(0, 1.93, faceZ); avatarHead.add(smile);
-  const teeth = M(new THREE.BoxGeometry(0.13, 0.025, 0.03), 0xeeeedd);
-  teeth.position.set(0, 1.925, faceZ + 0.005); avatarHead.add(teeth);
-  avatar.add(avatarHead);
-
-  // Arms — left arm is flat (no wave), right arm has shoulder→elbow→hand hierarchy
-  avatarArm = new THREE.Group();
-  avatarArm.position.set(0, 1.55, 0);
-
-  // Left arm (flat, walk swing only)
-  const uAGeo = new THREE.BoxGeometry(0.19, 0.36, 0.19);
-  const laUpper = M(uAGeo, shirt); laUpper.position.set(-0.43, 0, 0); laUpper.castShadow = true; avatarArm.add(laUpper);
-  const laLower = M(uAGeo, skin);  laLower.position.set(-0.43, -0.36, 0); laLower.castShadow = true; avatarArm.add(laLower);
-  const laHand  = M(new THREE.BoxGeometry(0.16, 0.13, 0.11), skin); laHand.position.set(-0.43, -0.56, 0.02); avatarArm.add(laHand);
-
-  // Right arm — hierarchical: shoulder pivot → upper arm mesh + elbow pivot → forearm + hand
-  const rShoulder = new THREE.Group(); // pivot at shoulder (0.43, 0, 0) relative to avatarArm
-  rShoulder.position.set(0.43, 0, 0);
-  avatarArm.add(rShoulder);
-
-  const raUpper = M(uAGeo, shirt); raUpper.position.set(0, 0, 0); raUpper.castShadow = true; rShoulder.add(raUpper);
-
-  const rElbow = new THREE.Group(); // pivot at bottom of upper arm
-  rElbow.position.set(0, -0.18, 0);
-  rShoulder.add(rElbow);
-
-  const raLower = M(uAGeo, skin);  raLower.position.set(0, -0.18, 0); raLower.castShadow = true; rElbow.add(raLower);
-  const raHand  = M(new THREE.BoxGeometry(0.16, 0.13, 0.11), skin); raHand.position.set(0, -0.38, 0.02); rElbow.add(raHand);
-
-  waveArm = { shoulder: rShoulder, elbow: rElbow };
-  avatar.add(avatarArm);
-
-  legL = M(new THREE.BoxGeometry(0.23, 0.52, 0.23), pants);
-  legL.position.set(-0.18, 0.77, 0); legL.castShadow = true; avatar.add(legL);
-  legR = M(new THREE.BoxGeometry(0.23, 0.52, 0.23), pants);
-  legR.position.set(0.18, 0.77, 0);  legR.castShadow = true; avatar.add(legR);
-  const fGeo = new THREE.BoxGeometry(0.21, 0.11, 0.30);
-  [[-0.18],[0.18]].forEach(([lx]) => {
-    const f = M(fGeo, shoe); f.position.set(lx, 0.5, 0.04); avatar.add(f);
-  });
-
-  avatar.position.set(0, 0, 0); avatar.castShadow = true;
-  avatar.rotation.y = P.angle;
-  scene.add(avatar);
+  rig = new Avatar();
+  rig.root.rotation.y = P.angle;
+  scene.add(rig.root);
 
   playerGlow = new THREE.Mesh(
     new THREE.CircleGeometry(0.6, 24),
@@ -461,77 +374,28 @@ function clampHex(x, z) {
 
 // ─── PLAYER UPDATE ───────────────────────────────────────────────────────────
 function updatePlayer(dt) {
-  const mspd = MOV_SPD  * 60 * dt;
-  const tspd = TURN_SPD * 60 * dt;
+  const k = n => keys[n];
+  const turnIn = (k('ArrowLeft') || k('a') || k('A') || k('_joy_left') ? 1 : 0)
+               - (k('ArrowRight') || k('d') || k('D') || k('_joy_right') ? 1 : 0);
+  const fwdIn  = (k('ArrowUp') || k('w') || k('W') || k('_joy_fwd') ? 1 : 0)
+               - (k('ArrowDown') || k('s') || k('S') || k('_joy_back') ? 1 : 0);
 
-  if (keys['ArrowLeft']  || keys['a'] || keys['A'] || keys['_joy_left'])  P.angle += tspd;
-  if (keys['ArrowRight'] || keys['d'] || keys['D'] || keys['_joy_right']) P.angle -= tspd;
+  // Ease in/out instead of instant start/stop; walking backwards is slower.
+  loco.angVel = damp(loco.angVel, turnIn * TURN_RATE, 10, dt);
+  P.angle += loco.angVel * dt;
+  const target = fwdIn * MAX_SPD * (fwdIn < 0 ? 0.55 : 1);
+  loco.speed = damp(loco.speed, target, fwdIn ? 5 : 8, dt);
+  if (!fwdIn && Math.abs(loco.speed) < 0.02) loco.speed = 0;
 
-  let moved = false;
-  const fx = Math.sin(P.angle), fz = Math.cos(P.angle);
-  if (keys['ArrowUp']   || keys['w'] || keys['W'] || keys['_joy_fwd']) {
-    [P.x, P.z] = clampHex(P.x + fx * mspd, P.z + fz * mspd); moved = true;
-  }
-  if (keys['ArrowDown'] || keys['s'] || keys['S'] || keys['_joy_back']) {
-    [P.x, P.z] = clampHex(P.x - fx * mspd, P.z - fz * mspd); moved = true;
-  }
-  P.moving = moved;
-  if (moved) P.walkPhase += dt * 9;
+  const ox = P.x, oz = P.z;
+  [P.x, P.z] = clampHex(P.x + Math.sin(P.angle) * loco.speed * dt, P.z + Math.cos(P.angle) * loco.speed * dt);
+  // Real ground speed (lower when sliding along a wall) drives the legs: no moonwalking.
+  const ground = dt > 0 ? Math.sign(loco.speed) * Math.hypot(P.x - ox, P.z - oz) / dt : 0;
+  P.moving = Math.abs(loco.speed) > 0.15;
 
-  if (emote.type !== 'none') {
-    emote.t += dt;
-    if (emote.t >= emote.dur) emote.type = 'none';
-  }
-
-  let baseY = moved ? Math.abs(Math.sin(P.walkPhase)) * 0.05 : 0;
-  if (emote.type === 'jump') {
-    const prog = emote.t / emote.dur;
-    baseY = Math.sin(Math.PI * prog) * 0.9;
-  }
-
-  avatar.position.set(P.x, baseY, P.z);
-  avatar.rotation.y = P.angle;
-
-  if (emote.type === 'jump') {
-    const prog = emote.t / emote.dur;
-    const tuck = Math.sin(Math.PI * prog) * 0.3;
-    legL.position.z =  tuck;
-    legR.position.z = -tuck;
-  } else {
-    legL.position.z = moved ? Math.sin(P.walkPhase) * 0.14 : 0;
-    legR.position.z = moved ? Math.sin(P.walkPhase + Math.PI) * 0.14 : 0;
-  }
-
-  if (avatarArm) {
-    if (emote.type === 'wave' && waveArm) {
-      // rotation.z positive = arm sweeps left = UP for right arm (which hangs down by default)
-      waveArm.shoulder.rotation.z = Math.PI * 0.75;              // arm raised high
-      waveArm.shoulder.rotation.x = Math.sin(emote.t * 7) * 0.1; // slight fore-aft sway
-      waveArm.elbow.rotation.z    = Math.sin(emote.t * 7) * 0.6 - 0.4; // forearm waves
-      avatarArm.rotation.x = 0;
-    } else if (emote.type === 'jump' && waveArm) {
-      const spread = Math.sin(Math.PI * emote.t / emote.dur) * 0.8;
-      waveArm.shoulder.rotation.z =  spread;
-      waveArm.shoulder.rotation.x = 0;
-      waveArm.elbow.rotation.z    = 0;
-      avatarArm.children[0].rotation.z = -spread; // left arm spreads opposite
-      avatarArm.rotation.x = 0;
-    } else {
-      // Reset right arm hierarchy
-      if (waveArm) {
-        waveArm.shoulder.rotation.z = 0;
-        waveArm.shoulder.rotation.x = 0;
-        waveArm.elbow.rotation.z    = 0;
-      }
-      avatarArm.children[0].rotation.z = 0;
-      avatarArm.rotation.x = moved ? Math.sin(P.walkPhase) * 0.25 : Math.sin(totalTime * 2) * 0.06;
-    }
-  }
-
-  if (avatarHead) {
-    avatarHead.rotation.y = Math.sin(totalTime * 0.55) * 0.1;
-    avatarHead.rotation.x = Math.sin(totalTime * 0.7) * 0.03;
-  }
+  rig.root.position.set(P.x, 0, P.z);
+  rig.root.rotation.y = P.angle;
+  rig.update(dt, { speed: ground, maxSpeed: MAX_SPD, angVel: loco.angVel });
   playerGlow.position.set(P.x, 0.07, P.z);
 }
 
@@ -591,8 +455,8 @@ function checkProximity() {
 
 // ─── SHOW SECTION ────────────────────────────────────────────────────────────
 function showSection(idx) {
-  if (idx === 5) triggerEmote('jump');
-  else if (idx !== 0) triggerEmote('wave');
+  if (idx === 5) rig.emote('jump');
+  else if (idx !== 0) rig.emote('wave');
 
   const s = SECTIONS[idx];
   const panel = document.getElementById('info-panel');
@@ -628,6 +492,7 @@ function showSection(idx) {
 
 // ─── TELEPORT ────────────────────────────────────────────────────────────────
 function teleport(sIdx) {
+  loco.speed = 0;
   if (sIdx === 0) { P.x = 0; P.z = 0; P.angle = 0; return; }
   const wi = wallData.findIndex(w => w.sIdx === sIdx);
   if (wi < 0) return;
