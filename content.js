@@ -89,8 +89,21 @@ export const SECTIONS = [
     body: `
       <div class="panel-section">
         <div class="job">
+          <div class="job-title">Senior Consultant Engineer</div>
+          <div class="job-company">Belvicto · Freelance · Remote from Cali, Colombia · Oct 2026 – Present</div>
+          <ul class="job-bullets">
+            <li>Delivered end-to-end software consulting engagements — requirements, architecture, development, and deployment — for clients across Colombia and the Americas</li>
+            <li>Supporting WordPress and PHP web platforms for commercial clients, including turexcolombia.com and galbar.com.co, and personal sites like belvicto.com</li>
+            <li>Provided infrastructure and architecture guidance for Windows-based enterprise software environments</li>
+            <li>Developing modernization of web apps and SPAs using React.js and JavaScript: responsive UI, API integration, Python-Django stack, LAMP stack</li>
+            <li>Creating apps in .NET 10 for OS decoupling and modernizing legacy .NET Framework apps</li>
+            <li>Creating apps for the App Store and Android Store, including piRadar, a free personal finance app available in both stores</li>
+            <li>Using Jira to manage software engineering workflows</li>
+          </ul>
+        </div>
+        <div class="job">
           <div class="job-title">Lead .NET Engineer</div>
-          <div class="job-company">Sightview · Remote · Sep 2024 – Present</div>
+          <div class="job-company">Sightview · Remote · Sep 2024 – Sep 2026</div>
           <ul class="job-bullets">
             <li>Spearhead AI adoption, implementing LLM-assisted workflows and vibe-coding methodologies</li>
             <li>Lead legacy modernization from monolithic .NET Framework to cloud-native AWS architecture</li>
